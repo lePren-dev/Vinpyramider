@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vinpyramider</title>
+<link rel="apple-touch-icon" href="./lag.png">
+<style>
+:root{--bg:#f6f1ea;--fg:#2b1d1f;--mut:#7b6a68;--card:#fffdfa;--line:#e2d6cc;--wine:#6e1f33;--ok:#2d7a4d;--bad:#b0372d;--okbg:#d9eddf;--badbg:#f5d9d5;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#181213;--fg:#f1e7e3;--mut:#b3a19d;--card:#241a1c;--line:#3c2d30;--wine:#d98a9b;--ok:#79c795;--bad:#f08a7f;--okbg:#1f3a2a;--badbg:#4a2523;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#181213;--fg:#f1e7e3;--mut:#b3a19d;--card:#241a1c;--line:#3c2d30;--wine:#d98a9b;--ok:#79c795;--bad:#f08a7f;--okbg:#1f3a2a;--badbg:#4a2523;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 Georgia,"Iowan Old Style","Times New Roman",serif}
+main{max-width:620px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.9rem;margin:0 0 4px;font-weight:600;letter-spacing:-.01em}
+.sub{color:var(--mut);margin:0 0 18px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.tab{font:inherit;font-size:.95rem;padding:7px 14px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--wine);border-color:var(--wine);color:var(--bg)}
+.note{color:var(--mut);font-size:.9rem;margin:10px 0 16px}
+.axis{display:flex;justify-content:space-between;font-size:.8rem;color:var(--mut);margin:0 4px 4px}
+#pyr{display:flex;flex-direction:column;gap:4px;margin:0 auto}
+.slot{height:54px;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 6px;font:inherit;font-size:.92rem;line-height:1.15;border:0;color:#fff;cursor:pointer;background:var(--line);color:var(--mut)}
+.slot:hover{filter:brightness(1.07)}
+.slot.f{color:#fff}
+.slot.ok{background:var(--okbg)!important;color:var(--ok)}
+.slot.bad{background:var(--badbg)!important;color:var(--bad)}
+#pool{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 14px;min-height:42px}
+.chip{font:inherit;font-size:.95rem;padding:8px 13px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;cursor:grab}
+.chip.sel{border-color:var(--wine);box-shadow:0 0 0 2px var(--wine)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{font:inherit;font-size:.95rem;padding:8px 16px;border-radius:8px;border:1px solid var(--wine);background:var(--wine);color:var(--bg);cursor:pointer}
+.btn.g{background:transparent;color:var(--wine)}
+#msg{margin-left:auto;font-weight:600}
+#leg{margin-top:20px;padding:0;list-style:none}
+#leg li{padding:9px 0;border-top:1px solid var(--line);font-size:.95rem}
+#leg b{font-weight:600}
+#leg span{color:var(--mut)}
+button:focus-visible{outline:2px solid var(--wine);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Vinpyramiden</h1>
+<p class="sub">Placera nivåerna i rätt rang: lägst längst ner, högst överst.</p>
+<div class="tabs" role="tablist" id="tabs"></div>
+<p class="note" id="note"></p>
+<div class="axis"><span>↑ högst rang</span><span id="cnt"></span></div>
+<div id="pyr"></div>
+<div id="pool"></div>
+<div class="row">
+<button class="btn" id="chk">Rätta</button>
+<button class="btn g" id="rev">Visa facit</button>
+<button class="btn g" id="rst">Blanda om</button>
+<span id="msg" aria-live="polite"></span>
+</div>
+<ul id="leg"></ul>
+</main>
+<script>
+// l = nivåer, lägst rang först
+const S=[
+{n:"Bordeaux",note:"Klassificeringen från 1855 för Médoc (plus Haut-Brion). Saint-Émilion, Graves och Sauternes har egna system.",
+l:[["Bordeaux AOC","Regional nivå, hela området"],
+["Cru Bourgeois","Kvalitetsklass under de klassade, Médoc"],
+["Cinquième Cru","Femte växten, t.ex. Pontet-Canet, Lynch-Bages"],
+["Quatrième Cru","Fjärde växten, t.ex. Beychevelle"],
+["Troisième Cru","Tredje växten, t.ex. Palmer, Giscours"],
+["Deuxième Cru","Andra växten, t.ex. Léoville-Las Cases, Cos d’Estournel"],
+["Premier Cru","Första växten: Lafite, Latour, Margaux, Mouton, Haut-Brion"]]},
+{n:"Bourgogne",note:"Här är det marken (terroir) som rangordnas, inte producenten.",
+l:[["Régionale","Bourgogne AOC, hela regionen"],
+["Village","Namngiven by, t.ex. Gevrey-Chambertin"],
+["Premier Cru","Utvalda lägen inom byn, t.ex. Clos Saint-Jacques"],
+["Grand Cru","Toppläget, t.ex. Chambertin, Montrachet"]]},
+{n:"Tyskland: VDP",note:"VDP är producentföreningens system och är medvetet byggt som Bourgogne-modellen.",
+l:[["Gutswein","Regional nivå, vingårdens baskvalitet"],
+["Ortswein","Från en namngiven by"],
+["Erste Lage","Utvalt läge, motsvarar ungefär Premier Cru"],
+["Grosse Lage","Toppläget, torra viner kallas GG, motsvarar ungefär Grand Cru"]]},
+{n:"Tyskland: Prädikat",note:"Rangordnas efter druvornas mognad (mustvikt) vid skörd, inte nödvändigtvis kvalitet. Eiswein har samma krav på mustvikt som Beerenauslese men placeras här före Trockenbeerenauslese.",
+l:[["Qualitätswein","Grundnivå inom kvalitetsvin"],
+["Kabinett","Lättast, minst mogna druvor"],
+["Spätlese","Sen skörd"],
+["Auslese","Utvalda mogna druvor"],
+["Beerenauslese","Utvalda bär, ofta botrytis, söt"],
+["Eiswein","Druvor frusna på stocken, samma mustvikt som Beerenauslese"],
+["Trockenbeerenauslese","Intorkade botrytisbär, extremt söt"]]},
+{n:"Nya lagen 1: skydd",note:"Tysklands lag från 2021 följer EU:s modell. Toppen (Qualitätswein) zoomas in i nästa pyramid.",
+l:[["Deutscher Wein","Ingen geografisk beteckning (tidigare Tafelwein)"],
+["Landwein (PGI/SGB)","Skyddad geografisk beteckning, större område"],
+["Qualitätswein (PDO/SUB)","Skyddad ursprungsbeteckning, snävare område och strängare krav"]]},
+{n:"Nya lagen 2: Qualitätswein",note:"Zoom in på toppen av steg 1: ju snävare ursprung, desto högre rang. Toppen (Vineyard) zoomas in i nästa pyramid.",
+l:[["Winegrowing Area","Hela anbaugebiet (Gebietswein), t.ex. Rheingau eller Mosel"],
+["Region","Mindre region inom området (Regionalwein)"],
+["Village","Druvor från en namngiven by (Ortswein)"],
+["Vineyard","Druvor från en enskild vingård (Lagenwein)"]]},
+{n:"Nya lagen 3: Vineyard",note:"Zoom in på toppen av steg 2. De översta stegen används främst av VDP och i Rheingau, och reglerna varierar något mellan regioner.",
+l:[["Single Vineyard","Enskild namngiven vingård (Lagenwein), grundnivån"],
+["Erstes Gewächs","Utvalt läge, motsvarar ungefär Premier Cru"],
+["Grosses Gewächs","Toppläget för torra viner, motsvarar ungefär Grand Cru"]]}
+];
+const H=54,G=4,TOP=.22;
+let cur=0,placed=[],pool=[],sel=null,checked=false;
+const $=id=>document.getElementById(id);
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function init(i){cur=i;const n=S[i].l.length;placed=Array(n).fill(null);pool=shuf([...Array(n).keys()]);sel=null;checked=false;render()}
+function put(s,c){if(placed[s]!=null)pool.push(placed[s]);placed[s]=c;pool=pool.filter(x=>x!==c);sel=null;checked=false;render()}
+function render(){
+const sys=S[cur],n=sys.l.length,T=n*H+(n-1)*G;
+$("tabs").innerHTML="";
+S.forEach((s,i)=>{const b=document.createElement("button");b.className="tab";b.setAttribute("role","tab");b.setAttribute("aria-selected",i===cur);b.textContent=s.n;b.onclick=()=>init(i);$("tabs").appendChild(b)});
+$("note").textContent=sys.note;
+$("cnt").textContent=n+" nivåer";
+const p=$("pyr");p.innerHTML="";
+const f=y=>TOP+(1-TOP)*y/T;
+for(let r=0;r<n;r++){
+const s=n-1-r,y0=r*(H+G),y1=y0+H,a=f(y0)*50,b=f(y1)*50;
+const d=document.createElement("button");
+d.className="slot";
+d.style.clipPath=`polygon(${50-a}% 0,${50+a}% 0,${50+b}% 100%,${50-b}% 100%)`;
+const c=placed[s];
+if(c!=null){d.classList.add("f");d.textContent=sys.l[c][0];
+if(checked)d.classList.add(c===s?"ok":"bad");
+else d.style.background=`color-mix(in srgb,var(--wine) ${35+65*s/(n-1||1)}%,#c9a9a3)`}
+else d.textContent="?";
+d.onclick=()=>{if(sel!=null)put(s,sel);else if(c!=null){pool.push(c);placed[s]=null;checked=false;render()}};
+d.ondragover=e=>e.preventDefault();
+d.ondrop=e=>{e.preventDefault();const v=e.dataTransfer.getData("text");if(v!=="")put(s,+v)};
+p.appendChild(d)}
+p.style.width="100%";
+const pl=$("pool");pl.innerHTML="";
+pool.forEach(c=>{const b=document.createElement("button");b.className="chip"+(sel===c?" sel":"");b.textContent=sys.l[c][0];b.draggable=true;
+b.ondragstart=e=>e.dataTransfer.setData("text",c);
+b.onclick=()=>{sel=sel===c?null:c;render()};pl.appendChild(b)});
+const right=placed.filter((c,s)=>c===s).length;
+$("msg").textContent=checked?`${right} av ${n} rätt`:"";
+$("msg").style.color=checked&&right===n?"var(--ok)":"var(--fg)";
+const lg=$("leg");lg.innerHTML="";
+if(checked)for(let s=n-1;s>=0;s--){const li=document.createElement("li");li.innerHTML=`<b>${sys.l[s][0]}</b> <span>– ${sys.l[s][1]}</span>`;lg.appendChild(li)}
+}
+$("chk").onclick=()=>{checked=true;sel=null;render()};
+$("rev").onclick=()=>{const n=S[cur].l.length;placed=[...Array(n).keys()];pool=[];checked=true;sel=null;render()};
+$("rst").onclick=()=>init(cur);
+init(0);
+</script>
+</body>
+</html>
